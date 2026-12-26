@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="feiku-title">
+  <title id="feiku-title">Feiku</title>
+  <rect width="32" height="32" rx="9" fill="#0B0B0C"/>
+  <g fill="none" stroke="#F4F4F5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+    <path d="M6.5 10.5V8.5a2 2 0 0 1 2-2h2"/>
+    <path d="M21.5 6.5h2a2 2 0 0 1 2 2v2"/>
+    <path d="M25.5 21.5v2a2 2 0 0 1-2 2h-2"/>
+    <path d="M10.5 25.5h-2a2 2 0 0 1-2-2v-2"/>
+  </g>
+  <path d="M12.5 22.5V10.5H20.5" fill="none" stroke="#F4F4F5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12.5 16.5H18" fill="none" stroke="#DC143C" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="21.25" cy="16.5" r="1.55" fill="#DC143C"/>
+</svg>

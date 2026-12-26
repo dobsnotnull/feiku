@@ -1,0 +1,209 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/* ─────────────────────────────────────────────────────────────────────────────────────────────
+   FEIKU DESIGN SYSTEM
+   Black · charcoal · white · neutral grey, with one accent: crimson. Green appears only for a
+   "looks real" verdict, crimson for anything that isn't legit. Every colour is a token.
+   ───────────────────────────────────────────────────────────────────────────────────────────── */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-jp: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-crimson: var(--crimson);
+  --color-crimson-soft: var(--crimson-soft);
+  --color-real: var(--real);
+  --color-real-soft: var(--real-soft);
+  --color-amber: var(--amber);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.4);
+
+  --shadow-raised: var(--shadow-raised-value);
+  --shadow-overlay: var(--shadow-overlay-value);
+
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-border-beam: border-beam calc(var(--duration) * 1s) infinite linear;
+  --animate-scan: scan 2.2s var(--ease-apple) infinite;
+  --animate-shimmer: shimmer 2.4s linear infinite;
+
+  @keyframes border-beam {
+    100% {
+      offset-distance: 100%;
+    }
+  }
+  @keyframes scan {
+    0% {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+    15%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0 0);
+  --surface: oklch(1 0 0);
+  --foreground: oklch(0.16 0 0);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --border: oklch(0.915 0 0);
+  --input: oklch(0.9 0 0);
+  --ring: oklch(0.55 0 0);
+  --primary: oklch(0.18 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  /* Crimson #DC143C */
+  --crimson: oklch(0.565 0.215 18);
+  --crimson-soft: oklch(0.565 0.215 18 / 10%);
+  --real: oklch(0.6 0.15 152);
+  --real-soft: oklch(0.6 0.15 152 / 10%);
+  --amber: oklch(0.7 0.14 70);
+  --glass: oklch(1 0 0 / 72%);
+  --glass-border: oklch(0 0 0 / 7%);
+  --grid-line: oklch(0 0 0 / 5%);
+  --shadow-raised-value: 0 1px 2px oklch(0 0 0 / 5%), 0 1px 1px oklch(0 0 0 / 3%);
+  --shadow-overlay-value: 0 12px 32px -8px oklch(0 0 0 / 18%), 0 2px 6px oklch(0 0 0 / 6%);
+}
+
+.dark {
+  --background: oklch(0.13 0 0);
+  --surface: oklch(0.17 0 0);
+  --foreground: oklch(0.965 0.003 85);
+  --card: oklch(0.165 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.68 0 0);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.6 0 0);
+  --primary: oklch(0.95 0.003 85);
+  --primary-foreground: oklch(0.15 0 0);
+  --crimson: oklch(0.62 0.22 20);
+  --crimson-soft: oklch(0.62 0.22 20 / 14%);
+  --real: oklch(0.74 0.16 152);
+  --real-soft: oklch(0.74 0.16 152 / 13%);
+  --amber: oklch(0.8 0.13 75);
+  --glass: oklch(0.16 0 0 / 70%);
+  --glass-border: oklch(1 0 0 / 8%);
+  --grid-line: oklch(1 0 0 / 4.5%);
+  --shadow-raised-value: 0 1px 2px oklch(0 0 0 / 40%);
+  --shadow-overlay-value: 0 16px 40px -12px oklch(0 0 0 / 70%), 0 0 0 1px oklch(1 0 0 / 6%);
+  color-scheme: dark;
+}
+
+@utility glass {
+  background-color: var(--surface);
+  border-color: var(--glass-border);
+  @supports (backdrop-filter: blur(1px)) {
+    background-color: var(--glass);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+}
+
+/* Small uppercase tracked labels, like TaskOps. */
+@utility label-tactical {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+@utility grid-bg {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  ::selection {
+    background: var(--crimson);
+    color: white;
+  }
+  html.theme-transition,
+  html.theme-transition * {
+    transition:
+      background-color 0.4s var(--ease-apple),
+      border-color 0.4s var(--ease-apple),
+      color 0.4s var(--ease-apple) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Magic Card (components/ui/magic-card.tsx): spotlight + border glow following the mouse. */
+@layer components {
+  .magic-card-border,
+  .magic-card-spotlight {
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .magic-card-border {
+    background: radial-gradient(260px circle at var(--x, 50%) var(--y, 0%), var(--magic-border), transparent 70%);
+  }
+  .magic-card-spotlight {
+    background: radial-gradient(320px circle at var(--x, 50%) var(--y, 0%), var(--spotlight), transparent 70%);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .magic-card:hover .magic-card-border,
+    .magic-card:hover .magic-card-spotlight {
+      opacity: 1;
+    }
+  }
+}

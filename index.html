@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feiku — is this real?</title>
+    <meta name="description" content="Paste a claim, a link, a post or a screenshot. Feiku checks it against the open web, X and Reddit using Bittensor subnets, and tells you if it's real." />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta property="og:title" content="Feiku — is this real?" />
+    <meta property="og:description" content="Fact-check anything in seconds, powered by decentralized AI on Bittensor." />
+    <meta property="og:image" content="/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('feiku-theme')
+          var dark = t ? t === 'dark' : true
+          document.documentElement.classList.toggle('dark', dark)
+        } catch (e) {
+          document.documentElement.classList.add('dark')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
