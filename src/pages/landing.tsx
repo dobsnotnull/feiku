@@ -12,6 +12,8 @@ import { MagicCard } from '@/components/ui/magic-card'
 import { LogoMark } from '@/components/logo'
 import { Footer } from '@/components/footer'
 import { VerdictMark, VerdictPill } from '@/features/check/verdict-mark'
+import { ExampleBody, ExampleCard } from '@/components/example-card'
+import { EXAMPLES, HERO_EXAMPLES, type Example } from '@/lib/examples'
 
 const NetworkGlobe = lazy(() => import('./network-globe'))
 
@@ -166,13 +168,7 @@ function ScanUnderline() {
   )
 }
 
-// Real, documented cases (each links to the fact-check or official source in the marquee).
-const DEMOS: { kind: string; text: string; verdict: Verdict; why: string }[] = [
-  { kind: 'Post on X', text: '“The SEC grants approval for #Bitcoin ETFs.” (posted from @SECGov, Jan 9 2024)', verdict: 'fake', why: 'Account was hacked · SEC Chair denied it within the hour' },
-  { kind: 'Claim', text: 'NASA has confirmed water ice at the Moon’s poles.', verdict: 'real', why: 'NASA / JPL release, Aug 2018' },
-  { kind: 'Screenshot', text: 'Photo of Pope Francis in a white designer puffer jacket.', verdict: 'fake', why: 'Made with Midjourney · first posted on Reddit' },
-  { kind: 'Video', text: '“CCTV of the February 2023 earthquake in Turkey.”', verdict: 'misleading', why: 'Real Turkey quake, but the footage is from 2020' },
-]
+const KIND_LABEL = { x: 'Post on X', article: 'Article', image: 'Image', video: 'Video', message: 'Forwarded message', claim: 'Claim' } as const
 
 /** Hero visual: a check card that cycles through example inputs, scanning then stamping each verdict. */
 function HeroDemo() {
@@ -184,14 +180,14 @@ function HeroDemo() {
     if (reduce) return setPhase('done')
     setPhase('scan')
     const t1 = setTimeout(() => setPhase('done'), 2100)
-    const t2 = setTimeout(() => setI((n) => (n + 1) % DEMOS.length), 5600)
+    const t2 = setTimeout(() => setI((n) => (n + 1) % HERO_EXAMPLES.length), 5600)
     return () => {
       clearTimeout(t1)
       clearTimeout(t2)
     }
   }, [i, reduce])
 
-  const d = DEMOS[i]
+  const d = HERO_EXAMPLES[i]
   const scanning = phase === 'scan'
   const tone = d.verdict === 'real' ? 'var(--real)' : 'var(--crimson)'
 
@@ -213,14 +209,14 @@ function HeroDemo() {
         )}
 
         <div className="flex items-center justify-between">
-          <span className="label-tactical">{d.kind}</span>
+          <span className="label-tactical">{KIND_LABEL[d.type]}</span>
           <span className="font-mono text-[11px] text-muted-foreground">{scanning ? 'checking…' : 'checked'}</span>
         </div>
 
-        <div className="relative mt-4 overflow-hidden rounded-2xl border bg-background/60 p-4">
-          <motion.p key={d.text} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }} className="text-[15px] leading-snug">
-            {d.text}
-          </motion.p>
+        <div className="relative mt-4 flex h-[292px] flex-col justify-center overflow-hidden rounded-2xl border bg-background/60 p-4">
+          <motion.div key={i} initial={{ opacity: 0, y: 6, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.5, ease }}>
+            <ExampleBody ex={d} size="lg" />
+          </motion.div>
           {scanning && (
             <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
               <div className="animate-scan h-full w-full bg-gradient-to-b from-transparent via-crimson/15 to-transparent" />
@@ -254,6 +250,9 @@ function HeroDemo() {
               <motion.div key={`t-${i}`} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, ease, delay: 0.5 }}>
                 <VerdictPill verdict={d.verdict} />
                 <p className="mt-2 text-[13px] text-muted-foreground">{d.why}</p>
+                <a href={d.url} target="_blank" rel="noreferrer noopener" className="mt-1 inline-block font-mono text-[11px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  Source: {d.source} ↗
+                </a>
               </motion.div>
             </>
           )}
@@ -268,43 +267,35 @@ function HeroDemo() {
 
 /* ─────────────────────────────── Ticker ─────────────────────────────── */
 
-// Real headlines and viral posts, with the source that settled them.
-const TICKER: { t: string; v: Verdict; kind: string; source: string; url: string }[] = [
-  { t: 'SEC’s X account announces Bitcoin ETF approval', v: 'fake', kind: 'Post on X', source: 'TechCrunch', url: 'https://techcrunch.com/2024/01/09/sec-account-hacked-sharing-unauthorized-tweet-regarding-bitcoin-spot-etf/' },
-  { t: 'SEC approves 11 spot Bitcoin ETFs', v: 'real', kind: 'Article', source: 'Axios', url: 'https://www.axios.com/2024/01/10/sec-approves-spot-bitcoin-etfs-after-much-hype' },
-  { t: 'Photo of an explosion near the Pentagon', v: 'fake', kind: 'Image', source: 'NPR', url: 'https://www.npr.org/2023/05/22/1177590231/fake-viral-images-of-an-explosion-at-the-pentagon-were-probably-created-by-ai' },
-  { t: 'NASA confirms water ice at the Moon’s poles', v: 'real', kind: 'Article', source: 'NASA JPL', url: 'https://www.jpl.nasa.gov/news/ice-confirmed-at-the-moons-poles' },
-  { t: 'Pope Francis in a white puffer jacket', v: 'fake', kind: 'Image', source: 'Full Fact', url: 'https://fullfact.org/news/puffer-coat-pope-ai-generated/' },
-  { t: '“WhatsApp will start charging, forward this”', v: 'fake', kind: 'Message', source: 'WhatsApp', url: 'https://blog.whatsapp.com/it-is-a-hoax-really-it-is' },
-  { t: 'James Webb Space Telescope launches on Christmas Day', v: 'real', kind: 'Article', source: 'NASA', url: 'https://science.nasa.gov/missions/webb/nasas-webb-telescope-launches-to-see-first-galaxies-distant-worlds/' },
-  { t: 'Video of a tsunami in Turkey after the 2023 quake', v: 'fake', kind: 'Video', source: 'Full Fact', url: 'https://fullfact.org/online/turkey-earthquake-2023-tsunami-durban/' },
-  { t: 'CCTV of the February 2023 Turkey earthquake', v: 'misleading', kind: 'Video', source: 'Full Fact', url: 'https://fullfact.org/online/old-video-turkey-earthquake-izmir/' },
-  { t: 'The Great Wall is visible from space with the naked eye', v: 'fake', kind: 'Claim', source: 'Scientific American', url: 'https://www.scientificamerican.com/article/is-chinas-great-wall-visible-from-space/' },
-]
+function TickerRow({ items, reverse = false, duration }: { items: Example[]; reverse?: boolean; duration: number }) {
+  const row = [...items, ...items]
+  return (
+    <div
+      className="flex w-max gap-3 group-hover/ticker:[animation-play-state:paused]"
+      style={{ animation: `ticker ${duration}s linear infinite${reverse ? ' reverse' : ''}` }}
+    >
+      {row.map((ex, i) => (
+        <ExampleCard
+          key={i}
+          ex={ex}
+          footer={
+            <div className="flex items-center justify-between gap-2 border-t pt-2.5">
+              <VerdictPill verdict={ex.verdict} className="!px-2 !py-0.5 !text-[10px]" />
+              <span className="truncate font-mono text-[10.5px] text-muted-foreground transition-colors group-hover:text-foreground">{ex.source} ↗</span>
+            </div>
+          }
+        />
+      ))}
+    </div>
+  )
+}
 
 function Ticker() {
-  const row = [...TICKER, ...TICKER]
+  const half = Math.ceil(EXAMPLES.length / 2)
   return (
-    <section aria-label="Real examples" className="group/ticker relative border-y py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-      <div className="flex w-max animate-[ticker_70s_linear_infinite] gap-3 group-hover/ticker:[animation-play-state:paused]">
-        {row.map((item, i) => (
-          <a
-            key={i}
-            href={item.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            aria-hidden={i >= TICKER.length}
-            tabIndex={i >= TICKER.length ? -1 : 0}
-            className="flex shrink-0 items-center gap-3 rounded-full border bg-card py-2 pr-4 pl-2 transition-colors hover:bg-muted"
-          >
-            <VerdictPill verdict={item.v} className="!px-2 !py-0.5 !text-[10px]" />
-            <span className="text-[13px] whitespace-nowrap">{item.t}</span>
-            <span className="font-mono text-[10.5px] whitespace-nowrap text-muted-foreground">
-              {item.kind} · {item.source} ↗
-            </span>
-          </a>
-        ))}
-      </div>
+    <section aria-label="Real examples, with sources" className="group/ticker relative space-y-3 overflow-hidden border-y py-6 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+      <TickerRow items={EXAMPLES.slice(0, half)} duration={80} />
+      <TickerRow items={EXAMPLES.slice(half)} duration={90} reverse />
     </section>
   )
 }
