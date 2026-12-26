@@ -68,20 +68,31 @@ export function ExampleBody({ ex, size = 'sm' }: { ex: Example; size?: 'sm' | 'l
             <span className={cn('font-semibold', lg ? 'text-[13px]' : 'text-[12px]')}>{ex.outlet}</span>
             <span className={cn('text-muted-foreground', lg ? 'text-[12.5px]' : 'text-[11.5px]')}>· {ex.date}</span>
           </div>
+          {ex.photo && (
+            <div className={cn('relative mt-2.5 overflow-hidden rounded-xl border bg-muted', lg ? 'aspect-[16/6]' : 'aspect-[16/6]')}>
+              <img src={ex.photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+            </div>
+          )}
           <h4 className={cn('mt-2.5 font-semibold tracking-[-0.01em]', lg ? 'text-[19px] leading-snug' : 'line-clamp-2 text-[14.5px] leading-snug')}>{ex.headline}</h4>
-          <p className={cn('mt-1.5 text-muted-foreground', lg ? 'text-[14px] leading-relaxed' : 'line-clamp-2 text-[12.5px] leading-snug')}>{ex.dek}</p>
-          <div className="mt-3 space-y-1.5" aria-hidden>
-            <div className="h-1.5 w-full rounded-full bg-muted" />
-            <div className="h-1.5 w-3/5 rounded-full bg-muted" />
-          </div>
+          {(lg || !ex.photo) && (
+            <p className={cn('mt-1.5 text-muted-foreground', lg ? 'line-clamp-2 text-[14px] leading-relaxed' : 'line-clamp-2 text-[12.5px] leading-snug')}>{ex.dek}</p>
+          )}
+          {!ex.photo && (
+            <div className="mt-3 space-y-1.5" aria-hidden>
+              <div className="h-1.5 w-full rounded-full bg-muted" />
+              <div className="h-1.5 w-3/5 rounded-full bg-muted" />
+            </div>
+          )}
         </div>
       )
     case 'image':
       return (
         <div>
           <div className={cn('relative overflow-hidden rounded-xl border', lg ? 'aspect-[2/1]' : 'aspect-[16/7]')}>
-            <ImageMotif motif={ex.motif} />
-            <span className="absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider text-white/90 backdrop-blur">IMAGE</span>
+            {ex.photo ? <FakePhoto src={ex.photo} lg={lg} /> : <ImageMotif motif={ex.motif} />}
+            <span className="absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider text-white/90 backdrop-blur">
+              {ex.photo ? 'AI-GENERATED' : 'IMAGE'}
+            </span>
           </div>
           <p className={cn('mt-2.5 font-medium leading-snug', lg ? 'text-[15px]' : 'line-clamp-1 text-[13px]')}>“{ex.caption}”</p>
           <p className={cn('mt-0.5 text-muted-foreground', lg ? 'text-[12.5px]' : 'text-[11.5px]')}>
@@ -131,6 +142,26 @@ export function ExampleBody({ ex, size = 'sm' }: { ex: Example; size?: 'sm' | 'l
         </div>
       )
   }
+}
+
+/** A real viral fake, blurred and stamped so the page never spreads it clean. */
+function FakePhoto({ src, lg }: { src: string; lg: boolean }) {
+  return (
+    <>
+      <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full scale-110 object-cover object-[50%_22%] blur-[3px] saturate-[.85]" />
+      <div aria-hidden className="absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_14px,color-mix(in_oklab,var(--crimson)_14%,transparent)_14px_16px)]" />
+      <span className="absolute inset-0 grid place-items-center">
+        <span
+          className={cn(
+            '-rotate-12 rounded-md border-2 border-crimson bg-black/35 font-mono font-bold tracking-[0.2em] text-crimson shadow-[0_0_24px_color-mix(in_oklab,var(--crimson)_45%,transparent)] backdrop-blur-[2px]',
+            lg ? 'px-4 py-1.5 text-[22px]' : 'px-3 py-1 text-[15px]',
+          )}
+        >
+          FAKE
+        </span>
+      </span>
+    </>
+  )
 }
 
 /** Abstract stand-ins for viral images (we don't reproduce the real photos). */

@@ -2,13 +2,14 @@ import type { Verdict } from '@shared/types'
 
 /**
  * Real, documented cases for the landing page, each linked to the fact-check or official source that settled it.
- * Wording of posts is quoted as reported by the linked sources. No real avatars or photos are reproduced: posts use
- * initials, and viral images are shown as a stylised frame with their caption.
+ * Wording of posts is quoted as reported by the linked sources. Photos are only ones that are public domain (NASA
+ * photos, and AI-generated fakes, which have no copyright in the US); AI fakes are always shown blurred and stamped,
+ * so the page never spreads them clean. Everything else is drawn as a stand-in. Credits: public/examples/CREDITS.md
  */
 export type Example = { verdict: Verdict; source: string; url: string; why: string } & (
   | { type: 'x'; name: string; handle: string; badge: 'gov' | 'blue'; text: string; date: string }
-  | { type: 'article'; outlet: string; headline: string; dek: string; date: string }
-  | { type: 'image'; caption: string; where: string; date: string; motif: 'smoke' | 'portrait' }
+  | { type: 'article'; outlet: string; headline: string; dek: string; date: string; photo?: string }
+  | { type: 'image'; caption: string; where: string; date: string; motif: 'smoke' | 'portrait'; photo?: string }
   | { type: 'message'; app: 'WhatsApp'; text: string }
   | { type: 'video'; caption: string; where: string; date: string }
   | { type: 'claim'; text: string }
@@ -31,6 +32,7 @@ export const EXAMPLES: Example[] = [
     type: 'article',
     outlet: 'NASA JPL',
     headline: 'Ice Confirmed at the Moon’s Poles',
+    photo: '/examples/moon.webp',
     dek: 'Scientists directly observed definitive evidence of water ice in the darkest, coldest parts of the Moon’s polar regions.',
     date: 'Aug 20, 2018',
     verdict: 'real',
@@ -44,6 +46,7 @@ export const EXAMPLES: Example[] = [
     where: 'Viral on X and Reddit',
     date: 'Mar 2023',
     motif: 'portrait',
+    photo: '/examples/pope.webp',
     verdict: 'fake',
     why: 'Made with Midjourney. First posted to r/midjourney.',
     source: 'Full Fact',
@@ -116,6 +119,7 @@ export const EXAMPLES: Example[] = [
     type: 'article',
     outlet: 'NASA',
     headline: 'NASA’s Webb Telescope Launches to See First Galaxies, Distant Worlds',
+    photo: '/examples/webb.webp',
     dek: 'The James Webb Space Telescope lifted off on Christmas morning on an Ariane 5 rocket from French Guiana.',
     date: 'Dec 25, 2021',
     verdict: 'real',

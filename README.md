@@ -135,6 +135,10 @@ Feiku is a research aid, not an oracle. It can be wrong, especially on very new 
 
 Built for the 2026 Bittensor Global Hackathon, Track 3: *Build with Bittensor Subnets*.
 
+## Image credits
+
+Landing-page photos are public domain: NASA photos, and the viral AI-generated fake (no human author), which is always shown blurred and stamped FAKE. See [`public/examples/CREDITS.md`](public/examples/CREDITS.md).
+
 ## License
 
 MIT
