@@ -532,7 +532,7 @@ function FinalCta() {
           ))}
         </div>
         <h2 className="relative mt-8 text-[clamp(2rem,5vw,3.5rem)] leading-[1.05] font-semibold tracking-[-0.045em]">
-          Before you forward it, <span className="text-crimson">Feiku it.</span>
+          Before you forward it, check if it&rsquo;s <span className="text-crimson">Feiku.</span>
         </h2>
         <p className="relative mx-auto mt-4 max-w-md text-muted-foreground">Free, no sign-up. Takes about twenty seconds.</p>
         <Link
