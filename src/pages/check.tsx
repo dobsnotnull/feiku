@@ -14,6 +14,7 @@ import {
   RotateCcw,
   TriangleAlert,
   Upload,
+  Video,
   X as XIcon,
 } from 'lucide-react'
 import type { CheckInput, CheckKind, CheckResult, Source } from '@shared/types'
@@ -21,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { ease } from '@/lib/motion'
 import { STEPS, SUBNETS } from '@/lib/subnets'
 import { BorderBeam } from '@/components/ui/border-beam'
-import { fileToDataUrl, useCheck, type CheckState, type HistoryItem, type StepState } from '@/features/check/use-check'
+import { fileToDataUrl, videoToSheet, useCheck, type CheckState, type HistoryItem, type StepState } from '@/features/check/use-check'
 import { VERDICT_META, VerdictMark, VerdictPill, toneColor } from '@/features/check/verdict-mark'
 
 const TABS: { id: CheckKind; label: string; icon: typeof FileText; placeholder: string }[] = [
@@ -29,7 +30,10 @@ const TABS: { id: CheckKind; label: string; icon: typeof FileText; placeholder: 
   { id: 'link', label: 'Article', icon: Link2, placeholder: 'https://news-site.com/the-story' },
   { id: 'tweet', label: 'Post on X', icon: AtSign, placeholder: 'https://x.com/user/status/1234567890' },
   { id: 'image', label: 'Screenshot', icon: ImageIcon, placeholder: '' },
+  { id: 'video', label: 'Video', icon: Video, placeholder: 'https://youtube.com/watch?v=… or x.com/…/status/…' },
 ]
+
+const VIDEO_HOST_RE = /^(https?:\/\/)?([a-z0-9-]+\.)*(youtube\.com|youtu\.be|tiktok\.com|instagram\.com\/reel|facebook\.com\/watch|vimeo\.com)/i
 
 export default function CheckPage() {
   const { state, run, reset, history, show, clearHistory } = useCheck()
@@ -89,7 +93,11 @@ function CheckForm({ onSubmit, disabled }: { onSubmit: (i: CheckInput) => void; 
   const [image, setImage] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [sheet, setSheet] = useState<{ src: string; name: string; duration: number } | null>(null)
+  const [caption, setCaption] = useState('')
+  const [reading, setReading] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLInputElement>(null)
   const tab = TABS.find((t) => t.id === kind)!
 
   // Pasting a link into the claim box switches to the right tab.
@@ -98,7 +106,7 @@ function CheckForm({ onSubmit, disabled }: { onSubmit: (i: CheckInput) => void; 
     if (kind === 'text' && /^https?:\/\/\S+$/.test(t)) {
       setUrl(t)
       setText('')
-      setKind(/^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status/i.test(t) ? 'tweet' : 'link')
+      setKind(VIDEO_HOST_RE.test(t) ? 'video' : /^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status/i.test(t) ? 'tweet' : 'link')
     }
   }, [text, kind])
 
@@ -125,6 +133,21 @@ function CheckForm({ onSubmit, disabled }: { onSubmit: (i: CheckInput) => void; 
     }
   }
 
+  async function pickVideo(file: File) {
+    if (!file.type.startsWith('video/')) return setErr('That file is not a video.')
+    setErr(null)
+    setReading(true)
+    try {
+      const { sheet: src, duration } = await videoToSheet(file)
+      setSheet({ src, name: file.name, duration })
+      setUrl('')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not read that video.')
+    } finally {
+      setReading(false)
+    }
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     setErr(null)
@@ -135,6 +158,12 @@ function CheckForm({ onSubmit, disabled }: { onSubmit: (i: CheckInput) => void; 
     if (kind === 'image') {
       if (!image) return setErr('Add a screenshot first.')
       return onSubmit({ kind, image })
+    }
+    if (kind === 'video') {
+      const cap = caption.trim() || undefined
+      if (sheet) return onSubmit({ kind, frames: [sheet.src], caption: cap })
+      if (!/^https?:\/\/\S+\.\S+/.test(url.trim())) return setErr('Upload a video or paste a full link starting with https://')
+      return onSubmit({ kind, url: url.trim(), caption: cap })
     }
     if (!/^https?:\/\/\S+\.\S+/.test(url.trim())) return setErr('Paste a full link starting with https://')
     onSubmit({ kind, url: url.trim() })
@@ -243,16 +272,87 @@ function CheckForm({ onSubmit, disabled }: { onSubmit: (i: CheckInput) => void; 
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
               </div>
             )}
+            {kind === 'video' && (
+              <div className="space-y-3">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragging(false)
+                    const f = e.dataTransfer.files[0]
+                    if (f) void pickVideo(f)
+                  }}
+                  className={cn(
+                    'relative grid min-h-40 place-items-center overflow-hidden rounded-2xl border border-dashed transition-colors',
+                    dragging ? 'border-crimson bg-crimson-soft' : 'bg-background/60',
+                  )}
+                >
+                  {sheet ? (
+                    <div className="relative w-full p-3">
+                      <img src={sheet.src} alt="Frames from your video" className="mx-auto max-h-64 rounded-xl object-contain" />
+                      <p className="mt-2 text-center font-mono text-[11px] text-muted-foreground">
+                        {sheet.name} · {Math.round(sheet.duration)}s · 6 frames
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSheet(null)}
+                        aria-label="Remove video"
+                        className="glass absolute top-5 right-5 grid size-8 place-items-center rounded-full border"
+                      >
+                        <XIcon className="size-4" />
+                      </button>
+                    </div>
+                  ) : reading ? (
+                    <div className="flex flex-col items-center gap-3 p-8 text-center">
+                      <Loader2 className="size-5 animate-spin text-crimson" />
+                      <span className="text-[13px] text-muted-foreground">Pulling frames from your video…</span>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => videoRef.current?.click()} className="flex flex-col items-center gap-3 p-7 text-center">
+                      <span className="grid size-12 place-items-center rounded-2xl border bg-card">
+                        <Video className="size-5" />
+                      </span>
+                      <span className="text-[14px] font-medium">Drop a video or click to upload</span>
+                      <span className="text-[12.5px] text-muted-foreground">We take 6 frames on your device. The video itself isn’t uploaded.</span>
+                    </button>
+                  )}
+                  <input ref={videoRef} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && pickVideo(e.target.files[0])} />
+                </div>
+                {!sheet && (
+                  <div className="flex items-center gap-2 rounded-2xl border bg-background/60 px-3.5 focus-within:border-foreground/30">
+                    <Link2 className="size-4 text-muted-foreground" />
+                    <input
+                      inputMode="url"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder={`or paste a link: ${tab.placeholder}`}
+                      className="h-11 w-full bg-transparent text-[14.5px] outline-none placeholder:text-muted-foreground/70"
+                    />
+                  </div>
+                )}
+                <input
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  maxLength={1000}
+                  placeholder="What is it supposed to show? e.g. “Flooding in Lagos yesterday” (optional, but helps)"
+                  className="h-11 w-full rounded-2xl border bg-background/60 px-3.5 text-[14.5px] outline-none placeholder:text-muted-foreground/70 focus:border-foreground/30"
+                />
+              </div>
+            )}
           </motion.div>
         </AnimatePresence>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <p className={cn('text-[12.5px]', err ? 'text-crimson' : 'text-muted-foreground')}>
-            {err ?? (kind === 'text' ? 'Tip: paste a link and we’ll switch to the right mode.' : 'Free · no sign-up · ~20 seconds')}
+            {err ?? (kind === 'text' ? 'Tip: paste a link and we’ll switch to the right mode.' : kind === 'video' ? 'Best for old footage passed off as new' : 'Free · no sign-up · ~20 seconds')}
           </p>
           <button
             type="submit"
-            disabled={disabled}
+            disabled={disabled || reading}
             className="group inline-flex h-11 items-center gap-2 rounded-full bg-crimson px-6 text-[14.5px] font-medium text-white shadow-[0_10px_40px_-12px_var(--crimson)] transition-all duration-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-60"
           >
             Feiku it
@@ -276,6 +376,12 @@ function InputEcho({ state }: { state: Exclude<CheckState, { phase: 'idle' }> })
       </span>
       {input.kind === 'image' && input.image ? (
         <img src={input.image} alt="Your screenshot" className="max-h-28 rounded-lg" />
+      ) : input.kind === 'video' ? (
+        <div className="min-w-0 space-y-2 pt-1">
+          {input.frames?.[0] && <img src={input.frames[0]} alt="Frames from your video" className="max-h-28 rounded-lg" />}
+          {input.url && <p className="truncate text-[14px]">{input.url}</p>}
+          {input.caption && <p className="text-[13.5px] text-muted-foreground">Shared as: “{input.caption}”</p>}
+        </div>
       ) : (
         <p className="line-clamp-3 pt-1 text-[14.5px] break-all sm:break-normal">{input.text ?? input.url}</p>
       )}
@@ -486,7 +592,7 @@ function ResultCard({ result }: { result: CheckResult; steps: Partial<Record<str
             {result.imageNotes && (
               <div>
                 <div className="flex items-baseline justify-between text-[13px]">
-                  <span className="text-muted-foreground">What the image shows</span>
+                  <span className="text-muted-foreground">What the frames show</span>
                   <span className="font-mono">SN64</span>
                 </div>
                 <p className="mt-1.5 text-[13px] leading-snug">{result.imageNotes}</p>

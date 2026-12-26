@@ -12,6 +12,7 @@ import {
   itsAiDetect,
   keys,
   sn13Search,
+  sn13YouTube,
   type DesearchTweet,
   type SN13Post,
 } from './subnets.js'
@@ -45,6 +46,21 @@ export function validate(input: CheckInput): string | null {
       if (!input.image?.startsWith('data:image/')) return 'Upload an image (PNG, JPG or WebP).'
       if (input.image.length > 4_200_000) return 'That image is too large. Try a smaller screenshot.'
       return null
+    case 'video': {
+      if (input.caption && input.caption.length > 1000) return 'Keep the description under 1,000 characters.'
+      if (input.frames?.length) {
+        if (input.frames.length > 6 || input.frames.some((f) => !f.startsWith('data:image/'))) return 'Those video frames could not be read.'
+        if (input.frames.join('').length > 4_200_000) return 'That video is too large to check. Try a shorter clip.'
+        return null
+      }
+      const url = input.url?.trim() ?? ''
+      try {
+        if (!/^https?:$/.test(new URL(url).protocol)) return 'Links must start with http:// or https://'
+      } catch {
+        return 'Upload a video or paste a link to one.'
+      }
+      return null
+    }
     default:
       return 'Unknown check type.'
   }
@@ -84,37 +100,72 @@ export async function runCheck(input: CheckInput, emit: Emit): Promise<void> {
       content = `Post by ${who} (${(t.user?.followers_count ?? 0).toLocaleString()} followers${t.user?.is_blue_verified ? ', blue check' : ''}) on ${t.created_at ?? 'unknown date'}:\n${t.text}`
       origin = { type: 'x', title: t.text.slice(0, 140), url: t.url ?? input.url!, author: who, date: t.created_at }
       step('read', 'done', `Post by ${who} read by Desearch`, 'sn22')
-    } else {
-      const seen = await chutesJSON<{
-        text_in_image: string
-        description: string
-        claim: string
-        ai_generated_signs: string[]
-        ai_likelihood: number
-      }>(
-        [
-          {
-            role: 'system',
-            content:
-              'You inspect images people want fact-checked. Reply with JSON only: {"text_in_image": string (verbatim, "" if none), "description": string (one sentence), "claim": string (the main factual claim the image makes or implies, "" if none), "ai_generated_signs": string[] (concrete visual artefacts suggesting AI generation or editing, [] if none), "ai_likelihood": number 0-100}.',
-          },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'Read this image for a fact-check.' },
-              { type: 'image_url', image_url: { url: input.image! } },
-            ],
-          },
-        ],
-        { vision: true, maxTokens: 900 },
-      )
+    } else if (kind === 'image') {
+      const seen = await inspectVisual([input.image!], 'image')
       used.add('sn64')
-      content = [seen.claim, seen.text_in_image, seen.description].filter(Boolean).join('\n')
-      imageNotes =
-        `${seen.description}` +
-        (seen.ai_generated_signs?.length ? ` Possible AI/editing signs: ${seen.ai_generated_signs.join('; ')}.` : '') +
-        ` Visual AI-likelihood estimate: ${Math.round(seen.ai_likelihood ?? 0)}%.`
+      content = seen.content
+      imageNotes = seen.notes
       step('read', 'done', 'Image read by a vision model on Chutes', 'sn64')
+    } else {
+      // video: uploaded frames, a post on X, or any other video page (YouTube, TikTok…)
+      const caption = input.caption?.trim()
+      const parts: string[] = []
+      if (caption) parts.push(`The person was told this video shows: ${caption}`)
+      const url = input.url?.trim()
+      if (input.frames?.length) {
+        const seen = await inspectVisual(input.frames, 'video', caption)
+        used.add('sn64')
+        parts.push(seen.content)
+        imageNotes = seen.notes
+        step('read', 'done', 'Video frames read by a vision model on Chutes', 'sn64')
+      } else if (url && TWEET_RE.test(url)) {
+        if (!keys.desearch()) throw new Error('Reading posts needs Desearch (SN22).')
+        const t = await desearchTweet(TWEET_RE.exec(url)![1])
+        used.add('sn22')
+        const who = t.user?.username ? `@${t.user.username}` : 'unknown account'
+        parts.push(`Post with video by ${who} on ${t.created_at ?? 'unknown date'}:\n${t.text}`)
+        origin = { type: 'x', title: t.text.slice(0, 140), url: t.url ?? url, author: who, date: t.created_at }
+        const thumb = t.media?.find((m) => m.media_url_https)?.media_url_https
+        if (thumb) {
+          try {
+            const seen = await inspectVisual([thumb], 'video', caption)
+            used.add('sn64')
+            parts.push(seen.content)
+            imageNotes = seen.notes
+          } catch {
+            /* the post text alone is still checkable */
+          }
+        }
+        step('read', 'done', `Video post by ${who} read by Desearch`, 'sn22')
+      } else if (url) {
+        let read = false
+        if (keys.macrocosmos() && /youtu\.?be/i.test(url)) {
+          try {
+            const transcript = await sn13YouTube(url)
+            if (transcript) {
+              parts.push(`Transcript: ${transcript.slice(0, 8000)}`)
+              used.add('sn13')
+              read = true
+            }
+          } catch {
+            /* fall back to the page */
+          }
+        }
+        if (keys.desearch()) {
+          try {
+            parts.push((await desearchExtract(url)).slice(0, 6000))
+            used.add('sn22')
+            read = true
+          } catch {
+            /* nothing more to read */
+          }
+        }
+        if (!read && !caption) throw new Error('Could not read that video page. Upload the file instead, or describe what it claims to show.')
+        step('read', 'done', used.has('sn13') ? 'Transcript pulled by Data Universe' : 'Video page read by Desearch', used.has('sn13') ? 'sn13' : 'sn22')
+      } else {
+        step('read', 'done', 'Using your description')
+      }
+      content = parts.join('\n\n')
     }
   } catch (err) {
     step('read', 'error', message(err))
@@ -224,6 +275,7 @@ export async function runCheck(input: CheckInput, emit: Emit): Promise<void> {
           '"misleading" = partly true, exaggerated, outdated or out of context; "unverified" = not enough evidence either way.',
           'Social posts and virality are NOT confirmation. A single anonymous account is weak evidence. Prefer established outlets, official bodies and primary sources.',
           'If the AI-text score is high, mention it but do not call something fake for that alone.',
+          'For images and videos: real footage presented as something it is not (an older event, another place, a different cause) is "misleading" or "fake". Say where and when it is really from if the sources show it.',
           'Reply with JSON only: {"verdict": "real"|"fake"|"misleading"|"unverified", "confidence": 0-100, "headline": string (max 90 chars, plain), "summary": string (2-3 sentences), "reasons": string[] (2-4 short bullets, cite sources like [3]), "cited": number[] (source numbers you relied on)}.',
         ].join(' '),
       },
@@ -300,4 +352,41 @@ function truncate(s: string, n: number) {
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 function message(err: unknown) {
   return err instanceof Error ? err.message.slice(0, 160) : 'Something went wrong'
+}
+
+/** Ask a Chutes vision model what an image (or a contact sheet of video frames) shows. */
+async function inspectVisual(images: string[], mode: 'image' | 'video', caption?: string) {
+  const what = mode === 'video' ? 'still frames from a video, in time order (possibly arranged as a grid)' : 'an image'
+  const seen = await chutesJSON<{
+    text_in_image: string
+    description: string
+    claim: string
+    place_time_clues: string
+    ai_generated_signs: string[]
+    ai_likelihood: number
+  }>(
+    [
+      {
+        role: 'system',
+        content: `You inspect ${what} that people want fact-checked. Reply with JSON only: {"text_in_image": string (on-screen text, captions, watermarks, verbatim; "" if none), "description": string (one or two sentences), "claim": string (the main factual claim it makes or implies; "" if none), "place_time_clues": string (signs, languages, weather, vehicles, logos, dates that show where/when it was filmed; "" if none), "ai_generated_signs": string[] (concrete artefacts suggesting AI generation or editing; [] if none), "ai_likelihood": number 0-100}.`,
+      },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: caption ? `It is being shared as: "${caption}". Read it for a fact-check.` : 'Read this for a fact-check.' },
+          ...images.map((url) => ({ type: 'image_url' as const, image_url: { url } })),
+        ],
+      },
+    ],
+    { vision: true, maxTokens: 1000 },
+  )
+  const content = [seen.claim, seen.text_in_image, seen.description, seen.place_time_clues && `Clues to place/time: ${seen.place_time_clues}`]
+    .filter(Boolean)
+    .join('\n')
+  const notes =
+    `${seen.description}` +
+    (seen.place_time_clues ? ` Clues to where/when: ${seen.place_time_clues}.` : '') +
+    (seen.ai_generated_signs?.length ? ` Possible AI/editing signs: ${seen.ai_generated_signs.join('; ')}.` : '') +
+    ` Visual AI-likelihood estimate: ${Math.round(seen.ai_likelihood ?? 0)}% (a model's estimate, not a forensic test).`
+  return { content, notes }
 }

@@ -36,6 +36,7 @@ function saveHistory(item: HistoryItem) {
 
 export function previewOf(input: CheckInput) {
   if (input.kind === 'image') return 'Screenshot'
+  if (input.kind === 'video') return input.caption?.trim() || input.url || 'Uploaded video'
   return (input.text ?? input.url ?? '').slice(0, 140)
 }
 
@@ -126,4 +127,46 @@ export async function fileToDataUrl(file: File, max = 1600): Promise<string> {
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.86)
+}
+
+/**
+ * Pull 6 evenly spaced frames from a video file in the browser and lay them out as one 3×2 contact sheet (JPEG data
+ * URL). One image works with every vision model and keeps the upload small; the video itself never leaves the device.
+ */
+export async function videoToSheet(file: File, count = 6): Promise<{ sheet: string; duration: number }> {
+  const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+  video.src = url
+  try {
+    await new Promise<void>((res, rej) => {
+      video.onloadeddata = () => res()
+      video.onerror = () => rej(new Error('This video format can’t be read by your browser. Try MP4.'))
+    })
+    const duration = Number.isFinite(video.duration) ? video.duration : 0
+    const cols = 3
+    const rows = Math.ceil(count / cols)
+    const w = 480
+    const h = Math.round((w * (video.videoHeight || 9)) / (video.videoWidth || 16))
+    const canvas = document.createElement('canvas')
+    canvas.width = w * cols
+    canvas.height = h * rows
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#000'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    for (let i = 0; i < count; i++) {
+      const t = duration ? (duration * (i + 0.5)) / count : 0
+      await new Promise<void>((res) => {
+        video.onseeked = () => res()
+        video.currentTime = Math.min(t, Math.max(0, duration - 0.05))
+        if (!duration) res()
+      })
+      ctx.drawImage(video, (i % cols) * w, Math.floor(i / cols) * h, w, h)
+    }
+    return { sheet: canvas.toDataURL('image/jpeg', 0.8), duration }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }

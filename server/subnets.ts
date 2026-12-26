@@ -205,6 +205,20 @@ export async function sn13Search(source: 'X' | 'Reddit', keywords: string[], day
   return res.data ?? []
 }
 
+/** Best effort: SN13 can return YouTube data for a video URL (transcript text when available). */
+export async function sn13YouTube(url: string): Promise<string> {
+  const client = await sn13Client()
+  const res = await Promise.race([
+    client.onDemandData({ source: 'YouTube', usernames: [], keywords: [], url, limit: 1 }),
+    new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Data Universe timed out')), 30_000)),
+  ])
+  const row = (res.data ?? [])[0] as (SN13Post & { transcript?: unknown; title?: string; description?: string }) | undefined
+  if (!row) return ''
+  const t = row.transcript
+  const transcript = Array.isArray(t) ? t.map((x) => (typeof x === 'string' ? x : (x as { text?: string }).text ?? '')).join(' ') : typeof t === 'string' ? t : ''
+  return [row.title, row.description, transcript || row.content].filter(Boolean).join('\n')
+}
+
 /* ───────────────────────────── SN32 · It's AI (AI-written text detection) ───────────────────────────── */
 
 export async function itsAiDetect(text: string): Promise<{ ai_percentage: number; score: number; verdict: string }> {

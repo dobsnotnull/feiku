@@ -1,7 +1,7 @@
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, AtSign, FileText, Image as ImageIcon, Link2, ScanSearch, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, AtSign, Clapperboard, FileText, Image as ImageIcon, Link2, ScanSearch, ShieldCheck, Sparkles } from 'lucide-react'
 import type { Verdict } from '@shared/types'
 import { ease } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -93,7 +93,7 @@ function Hero() {
             transition={{ duration: 1, ease, delay: 0.75 }}
             className="mt-7 max-w-xl text-[clamp(1rem,1.6vw,1.15rem)] leading-relaxed text-muted-foreground"
           >
-            Paste a claim, a news link, a post or a screenshot. Feiku checks it against the open web, X and Reddit through{' '}
+            Paste a claim, a news link, a post, a screenshot or a video. Feiku checks it against the open web, X and Reddit through{' '}
             <span className="text-foreground">four Bittensor subnets</span>, then shows you the verdict and the receipts.
           </motion.p>
 
@@ -129,6 +129,7 @@ function Hero() {
               [Link2, 'Articles'],
               [AtSign, 'Posts on X'],
               [ImageIcon, 'Screenshots'],
+              [Clapperboard, 'Videos'],
             ].map(([Icon, label]) => {
               const I = Icon as typeof FileText
               return (
@@ -165,11 +166,12 @@ function ScanUnderline() {
   )
 }
 
+// Real, documented cases (each links to the fact-check or official source in the marquee).
 const DEMOS: { kind: string; text: string; verdict: Verdict; why: string }[] = [
-  { kind: 'Screenshot', text: '“Elon is giving away 5,000 BTC — send 0.1 to double it.”', verdict: 'fake', why: 'Known giveaway scam · account 2 days old' },
-  { kind: 'Claim', text: 'NASA has confirmed water ice at the Moon’s south pole.', verdict: 'real', why: 'NASA release · multiple outlets confirm' },
-  { kind: 'Post on X', text: '“BREAKING: WhatsApp will start charging ₦500/month from Monday.”', verdict: 'fake', why: 'Debunked hoax, recycled since 2019' },
-  { kind: 'Post on X', text: '“Video of yesterday’s flood in Lagos — share so people avoid the road.”', verdict: 'misleading', why: 'Real footage, but it’s from years ago' },
+  { kind: 'Post on X', text: '“The SEC grants approval for #Bitcoin ETFs.” (posted from @SECGov, Jan 9 2024)', verdict: 'fake', why: 'Account was hacked · SEC Chair denied it within the hour' },
+  { kind: 'Claim', text: 'NASA has confirmed water ice at the Moon’s poles.', verdict: 'real', why: 'NASA / JPL release, Aug 2018' },
+  { kind: 'Screenshot', text: 'Photo of Pope Francis in a white designer puffer jacket.', verdict: 'fake', why: 'Made with Midjourney · first posted on Reddit' },
+  { kind: 'Video', text: '“CCTV of the February 2023 earthquake in Turkey.”', verdict: 'misleading', why: 'Real Turkey quake, but the footage is from 2020' },
 ]
 
 /** Hero visual: a check card that cycles through example inputs, scanning then stamping each verdict. */
@@ -266,33 +268,43 @@ function HeroDemo() {
 
 /* ─────────────────────────────── Ticker ─────────────────────────────── */
 
-const TICKER: { t: string; v: Verdict }[] = [
-  { t: 'Bank “account suspended” SMS with a link', v: 'fake' },
-  { t: 'Photo of flooded airport terminal', v: 'misleading' },
-  { t: 'Central bank rate decision headline', v: 'real' },
-  { t: 'AI image of a celebrity arrest', v: 'fake' },
-  { t: '“Drink hot water to cure the flu”', v: 'fake' },
-  { t: 'Football transfer “here we go” post', v: 'real' },
-  { t: 'Viral quote never actually said', v: 'fake' },
-  { t: 'Old protest video reposted as new', v: 'misleading' },
+// Real headlines and viral posts, with the source that settled them.
+const TICKER: { t: string; v: Verdict; kind: string; source: string; url: string }[] = [
+  { t: 'SEC’s X account announces Bitcoin ETF approval', v: 'fake', kind: 'Post on X', source: 'TechCrunch', url: 'https://techcrunch.com/2024/01/09/sec-account-hacked-sharing-unauthorized-tweet-regarding-bitcoin-spot-etf/' },
+  { t: 'SEC approves 11 spot Bitcoin ETFs', v: 'real', kind: 'Article', source: 'Axios', url: 'https://www.axios.com/2024/01/10/sec-approves-spot-bitcoin-etfs-after-much-hype' },
+  { t: 'Photo of an explosion near the Pentagon', v: 'fake', kind: 'Image', source: 'NPR', url: 'https://www.npr.org/2023/05/22/1177590231/fake-viral-images-of-an-explosion-at-the-pentagon-were-probably-created-by-ai' },
+  { t: 'NASA confirms water ice at the Moon’s poles', v: 'real', kind: 'Article', source: 'NASA JPL', url: 'https://www.jpl.nasa.gov/news/ice-confirmed-at-the-moons-poles' },
+  { t: 'Pope Francis in a white puffer jacket', v: 'fake', kind: 'Image', source: 'Full Fact', url: 'https://fullfact.org/news/puffer-coat-pope-ai-generated/' },
+  { t: '“WhatsApp will start charging, forward this”', v: 'fake', kind: 'Message', source: 'WhatsApp', url: 'https://blog.whatsapp.com/it-is-a-hoax-really-it-is' },
+  { t: 'James Webb Space Telescope launches on Christmas Day', v: 'real', kind: 'Article', source: 'NASA', url: 'https://science.nasa.gov/missions/webb/nasas-webb-telescope-launches-to-see-first-galaxies-distant-worlds/' },
+  { t: 'Video of a tsunami in Turkey after the 2023 quake', v: 'fake', kind: 'Video', source: 'Full Fact', url: 'https://fullfact.org/online/turkey-earthquake-2023-tsunami-durban/' },
+  { t: 'CCTV of the February 2023 Turkey earthquake', v: 'misleading', kind: 'Video', source: 'Full Fact', url: 'https://fullfact.org/online/old-video-turkey-earthquake-izmir/' },
+  { t: 'The Great Wall is visible from space with the naked eye', v: 'fake', kind: 'Claim', source: 'Scientific American', url: 'https://www.scientificamerican.com/article/is-chinas-great-wall-visible-from-space/' },
 ]
 
 function Ticker() {
   const row = [...TICKER, ...TICKER]
   return (
-    <section aria-label="Example checks" className="relative border-y py-5 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-      <motion.div
-        className="flex w-max gap-3"
-        animate={{ x: ['0%', '-50%'] }}
-        transition={{ duration: 45, ease: 'linear', repeat: Infinity }}
-      >
+    <section aria-label="Real examples" className="group/ticker relative border-y py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+      <div className="flex w-max animate-[ticker_70s_linear_infinite] gap-3 group-hover/ticker:[animation-play-state:paused]">
         {row.map((item, i) => (
-          <div key={i} className="flex shrink-0 items-center gap-3 rounded-full border bg-card px-4 py-2">
+          <a
+            key={i}
+            href={item.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-hidden={i >= TICKER.length}
+            tabIndex={i >= TICKER.length ? -1 : 0}
+            className="flex shrink-0 items-center gap-3 rounded-full border bg-card py-2 pr-4 pl-2 transition-colors hover:bg-muted"
+          >
             <VerdictPill verdict={item.v} className="!px-2 !py-0.5 !text-[10px]" />
-            <span className="text-[13px] whitespace-nowrap text-muted-foreground">{item.t}</span>
-          </div>
+            <span className="text-[13px] whitespace-nowrap">{item.t}</span>
+            <span className="font-mono text-[10.5px] whitespace-nowrap text-muted-foreground">
+              {item.kind} · {item.source} ↗
+            </span>
+          </a>
         ))}
-      </motion.div>
+      </div>
     </section>
   )
 }
@@ -391,7 +403,7 @@ function HowItWorks() {
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {[
-            { n: '01', icon: ScanSearch, t: 'Read', d: 'We read what you sent: the article behind a link, the post behind a tweet, the text and details inside a screenshot.' },
+            { n: '01', icon: ScanSearch, t: 'Read', d: 'We read what you sent: the article behind a link, the post behind a tweet, the text inside a screenshot, the frames of a video.' },
             { n: '02', icon: Sparkles, t: 'Gather evidence', d: 'Subnets search the web and X, trace how it spread across X and Reddit, and test the text for AI writing. All at once.' },
             { n: '03', icon: ShieldCheck, t: 'Verdict + receipts', d: 'An open model on Chutes weighs only that evidence. You get a verdict, the reasons, and every source to check yourself.' },
           ].map((s, i) => (

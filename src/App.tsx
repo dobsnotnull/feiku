@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { Nav } from './components/nav'
+import { SmoothScroll } from './components/smooth-scroll'
 import { Landing } from './pages/landing'
 
 const CheckPage = lazy(() => import('./pages/check'))
@@ -8,8 +9,10 @@ const CheckPage = lazy(() => import('./pages/check'))
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
   useEffect(() => {
-    if (hash) document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
-    else window.scrollTo(0, 0)
+    const lenis = window.__lenis
+    const target = hash ? document.querySelector<HTMLElement>(hash) : null
+    if (target) lenis ? lenis.scrollTo(target, { offset: -24 }) : target.scrollIntoView({ behavior: 'smooth' })
+    else lenis ? lenis.scrollTo(0, { immediate: true }) : window.scrollTo(0, 0)
   }, [pathname, hash])
   return null
 }
@@ -31,6 +34,7 @@ function NotFound() {
 export function App() {
   return (
     <BrowserRouter>
+      <SmoothScroll />
       <ScrollToTop />
       <Nav />
       <Suspense fallback={<div className="min-h-svh" />}>

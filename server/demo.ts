@@ -10,8 +10,13 @@ const SUSPICIOUS = /\b(breaking|shocking|leaked|secret|giveaway|free money|doubl
 export async function runDemo(input: CheckInput, emit: (e: CheckEvent) => void) {
   const started = Date.now()
   const raw = input.text ?? input.url ?? 'Uploaded image'
-  const verdict: Verdict = input.kind === 'image' || SUSPICIOUS.test(raw) ? 'fake' : 'real'
-  const claim = input.kind === 'image' ? 'Screenshot claims a celebrity is giving away crypto to followers' : raw.slice(0, 160)
+  const verdict: Verdict = input.kind === 'video' ? 'misleading' : input.kind === 'image' || SUSPICIOUS.test(raw) ? 'fake' : 'real'
+  const claim =
+    input.kind === 'image'
+      ? 'Screenshot claims a celebrity is giving away crypto to followers'
+      : input.kind === 'video'
+        ? input.caption?.trim() || 'Video shows flooding in the city this week'
+        : raw.slice(0, 160)
 
   const go = async (id: StepId, subnet: SubnetId | undefined, ms: number, detail: string) => {
     emit({ type: 'step', id, status: 'running', subnet })
@@ -19,15 +24,53 @@ export async function runDemo(input: CheckInput, emit: (e: CheckEvent) => void) 
     emit({ type: 'step', id, status: 'done', subnet, detail })
   }
 
-  await go('read', input.kind === 'text' ? undefined : input.kind === 'image' ? 'sn64' : 'sn22', 700, input.kind === 'image' ? 'Image read by a vision model on Chutes' : 'Input read')
+  const visual = input.kind === 'image' || (input.kind === 'video' && input.frames?.length)
+  const skip = async (id: StepId, detail: string) => {
+    await wait(400)
+    emit({ type: 'step', id, status: 'skipped', detail })
+  }
+
+  await go('read', input.kind === 'text' ? undefined : visual ? 'sn64' : 'sn22', 700, input.kind === 'image' ? 'Image read by a vision model on Chutes' : input.kind === 'video' ? (visual ? 'Video frames read by a vision model on Chutes' : 'Video page read by Desearch') : 'Input read')
   await go('claim', 'sn64', 900, `“${claim.slice(0, 88)}”`)
   await Promise.all([
     go('web', 'sn22', 1500, '8 web sources'),
     go('x', 'sn22', 1800, '6 posts on X'),
-    go('spread', 'sn13', 2300, verdict === 'fake' ? '412 on X · 37 on Reddit this week' : '1,284 on X · 96 on Reddit this week'),
-    go('aitext', 'sn32', 1300, verdict === 'fake' ? '81% reads as AI-written' : '6% reads as AI-written'),
+    go('spread', 'sn13', 2300, verdict === 'misleading' ? '2,213 on X · 58 on Reddit this week' : verdict === 'fake' ? '412 on X · 37 on Reddit this week' : '1,284 on X · 96 on Reddit this week'),
+    input.kind === 'video' ? skip('aitext', 'Too short to test (needs 200+ characters)') : go('aitext', 'sn32', 1300, verdict === 'fake' ? '81% reads as AI-written' : '6% reads as AI-written'),
   ])
-  await go('verdict', 'sn64', 1100, verdict === 'fake' ? 'Fake' : 'Looks real')
+  await go('verdict', 'sn64', 1100, { real: 'Looks real', fake: 'Fake', misleading: 'Misleading', unverified: 'Can’t verify' }[verdict])
+
+  if (verdict === 'misleading') {
+    emit({
+      type: 'result',
+      result: {
+        verdict,
+        confidence: 84,
+        headline: 'Real footage, wrong story. This clip is years older than the post says.',
+        summary:
+          'The frames match a video first posted years earlier from a different city. It is being reshared as if it happened this week. The event in the caption may be real, but this footage is not from it.',
+        reasons: [
+          'Matching footage was published years before this post [1]',
+          'Street signs and vehicles in the frames point to a different city',
+          'Fact-checkers flagged the same clip during an earlier flood [2]',
+        ],
+        claim,
+        sources: [
+          { type: 'web', title: 'Sample: Fact-check — viral flood clip is old footage', url: 'https://example.com/flood-clip', snippet: 'The video has circulated since at least…' },
+          { type: 'web', title: 'Sample: Original upload of the footage', url: 'https://example.com/original', snippet: 'Uploaded years earlier with a different location…' },
+        ],
+        spread: { xPosts: 2213, redditPosts: 58, earliest: new Date(Date.now() - 3 * 86_400_000).toISOString(), earliestAuthor: '@newsflash_247', topAccounts: [], windowDays: 7 },
+        imageNotes: visual
+          ? 'Flood water on a busy street, cars half submerged, people wading. Clues to where/when: road signs in a different language from the caption, older car models. Visual AI-likelihood estimate: 8% (a model\'s estimate, not a forensic test).'
+          : undefined,
+        subnetsUsed: ['sn64', 'sn22', 'sn13'],
+        demo: true,
+        checkedAt: new Date().toISOString(),
+        ms: Date.now() - started,
+      },
+    })
+    return
+  }
 
   const result: CheckResult =
     verdict === 'fake'

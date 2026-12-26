@@ -1,6 +1,6 @@
 // Types shared by the browser app and the /api/check function.
 
-export type CheckKind = 'text' | 'link' | 'tweet' | 'image'
+export type CheckKind = 'text' | 'link' | 'tweet' | 'image' | 'video'
 
 export interface CheckInput {
   kind: CheckKind
@@ -10,6 +10,10 @@ export interface CheckInput {
   url?: string
   /** image as a data: URL (JPEG/PNG/WebP), already downscaled in the browser */
   image?: string
+  /** video: still frames pulled from an uploaded file in the browser (JPEG data: URLs, in time order) */
+  frames?: string[]
+  /** video: what the person was told the video shows (optional, helps catch old footage reused) */
+  caption?: string
 }
 
 export type Verdict = 'real' | 'fake' | 'misleading' | 'unverified'
@@ -73,7 +77,7 @@ export interface CheckResult {
   sources: Source[]
   spread?: SpreadStats
   aiText?: AiTextStats
-  /** what the screenshot/image looked like to the vision model */
+  /** what the screenshot/image/video frames looked like to the vision model */
   imageNotes?: string
   /** subnets that answered during this check */
   subnetsUsed: SubnetId[]

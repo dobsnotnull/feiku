@@ -5,7 +5,7 @@
 <h1 align="center">Feiku <sub><sub>フェイク</sub></sub></h1>
 
 <p align="center">
-  <b>Is this real?</b> Paste a claim, a news link, a post on X or a screenshot.<br/>
+  <b>Is this real?</b> Paste a claim, a news link, a post on X, a screenshot or a video.<br/>
   Feiku checks it against the open web, X and Reddit through <b>four Bittensor subnets</b>, then gives you a verdict <i>and the receipts</i>.
 </p>
 
@@ -25,10 +25,10 @@ each one found, with links to every source so you can check it yourself.
 
 | Subnet | Project | What Feiku uses it for |
 | --- | --- | --- |
-| **SN22** | [Desearch](https://desearch.ai) | Reads the article behind a link and the post behind an X link; searches the open web and X for who else reports the claim |
-| **SN13** | [Data Universe](https://www.macrocosmos.ai) (Macrocosmos) | Pulls live X and Reddit posts to measure how a claim is spreading, who posted it first and who is pushing it |
+| **SN22** | [Desearch](https://desearch.ai) | Reads the article behind a link, the post behind an X link and video pages; searches the open web and X for who else reports the claim |
+| **SN13** | [Data Universe](https://www.macrocosmos.ai) (Macrocosmos) | Pulls live X and Reddit posts to measure how a claim is spreading, who posted it first and who is pushing it; YouTube transcripts for video links |
 | **SN32** | [It's AI](https://its-ai.org) | Scores how much of an article or caption reads as AI-written |
-| **SN64** | [Chutes](https://chutes.ai) | Open models on decentralized GPUs: reads screenshots (vision), pulls out the claim, and weighs the evidence into a verdict |
+| **SN64** | [Chutes](https://chutes.ai) | Open models on decentralized GPUs: reads screenshots and video frames (vision), pulls out the claim, and weighs the evidence into a verdict |
 
 Each integration does real work in every check. Nothing is called just for show.
 
@@ -36,9 +36,10 @@ Each integration does real work in every check. Nothing is called just for show.
 
 ```mermaid
 flowchart LR
-  A[Claim / Article / Post / Screenshot] --> R{Read}
+  A[Claim / Article / Post / Screenshot / Video] --> R{Read}
   R -- link, post --> D1[SN22 Desearch<br/>extract + tweet lookup]
-  R -- screenshot --> C1[SN64 Chutes<br/>vision model]
+  R -- screenshot, video frames --> C1[SN64 Chutes<br/>vision model]
+  R -- YouTube link --> Y[SN13 Data Universe<br/>transcript]
   R --> C2[SN64 Chutes<br/>pull out the claim]
   C2 --> W[SN22 Desearch<br/>web search]
   C2 --> X[SN22 Desearch<br/>X search]
@@ -48,13 +49,20 @@ flowchart LR
   V --> OUT((Real · Fake · Misleading · Can't verify))
 ```
 
-1. **Read**: turn the input into text (article extraction, tweet lookup, or a vision model for screenshots).
+1. **Read**: turn the input into text (article extraction, tweet lookup, a vision model for screenshots, or video frames / transcripts for videos).
 2. **Claim**: an LLM states the single checkable claim and writes search terms.
 3. **Evidence, in parallel**: web search, X search, social spread, AI-text detection.
 4. **Verdict**: an LLM judges *only* the evidence it was given and has to cite its sources. Virality never counts as proof.
 
 Progress streams to the browser step by step (NDJSON), so you watch each subnet work. A **real** verdict lands with a clean green animation;
 **fake** or **misleading** lands in crimson.
+
+## Videos
+
+Upload a clip or paste a YouTube / X / TikTok link, and optionally say what it's being shared as ("flooding in Lagos yesterday").
+For uploads, the browser takes 6 frames and lays them out as one contact sheet, so **the video itself never leaves your device**.
+A vision model reads on-screen text and clues to where and when it was filmed, then search looks for the original footage.
+This is built to catch the most common video fake: **real footage passed off as something else**. Feiku does not claim to forensically detect deepfakes.
 
 ## Verdicts
 
@@ -67,7 +75,7 @@ Progress streams to the browser step by step (NDJSON), so you watch each subnet 
 
 ## Stack
 
-- **Frontend:** React 19, Vite, Tailwind CSS v4, Motion, Geist / Geist Mono, Magic UI-style components (border beam, animated beam, magic card, cobe globe)
+- **Frontend:** React 19, Vite, Tailwind CSS v4, Motion, Lenis smooth scroll, Geist / Geist Mono, Magic UI-style components (border beam, animated beam, magic card, cobe globe)
 - **Backend:** one Vercel function (`api/check.ts`) using the Web `Request`/`Response` API, streaming NDJSON
 - **No accounts, no database:** recent checks are stored in your browser only
 
