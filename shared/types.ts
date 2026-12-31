@@ -85,6 +85,8 @@ export interface CheckResult {
   demo: boolean
   checkedAt: string
   ms: number
+  /** signed token for a shareable link (/r/<token>) */
+  share?: string
 }
 
 export type CheckEvent =

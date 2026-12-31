@@ -211,7 +211,7 @@ export async function runCheck(input: CheckInput, emit: Emit): Promise<void> {
   const spread = (async (): Promise<SpreadStats | undefined> => {
     if (!keys.macrocosmos()) { step('spread', 'skipped', 'Data Universe key not set'); return undefined }
     step('spread', 'running', undefined, 'sn13')
-    const kw = (plan.keywords?.length ? plan.keywords : plan.x_query.split(/\s+/)).filter(Boolean).slice(0, 3)
+    const kw = (plan.keywords?.length ? plan.keywords : (plan.x_query || claim).split(/\s+/)).filter(Boolean).slice(0, 3)
     const [xs, rs] = await Promise.allSettled([sn13Search('X', kw, 7), sn13Search('Reddit', kw, 7, 50)])
     if (xs.status === 'rejected' && rs.status === 'rejected') throw xs.reason
     used.add('sn13')
@@ -258,14 +258,9 @@ export async function runCheck(input: CheckInput, emit: Emit): Promise<void> {
     ai_text_detection: aiData,
     today: new Date().toISOString().slice(0, 10),
   }
-  const out = await chutesJSON<{
-    verdict: Verdict
-    confidence: number
-    headline: string
-    summary: string
-    reasons: string[]
-    cited: number[]
-  }>(
+  // With nothing found to judge from, a model would be guessing. Say so instead of asking it.
+  const found = webSources.length + xSources.length > 0
+  const out: Judgement = !found ? NOTHING_FOUND : await chutesJSON<Judgement>(
     [
       {
         role: 'system',
@@ -283,21 +278,19 @@ export async function runCheck(input: CheckInput, emit: Emit): Promise<void> {
     ],
     { maxTokens: 1200 },
   )
-  used.add('sn64')
   const verdict: Verdict = ['real', 'fake', 'misleading', 'unverified'].includes(out.verdict) ? out.verdict : 'unverified'
-  step('verdict', 'done', labelFor(verdict), 'sn64')
+  step('verdict', 'done', found ? labelFor(verdict) : 'No sources to judge from', 'sn64')
 
-  const cited = new Set((out.cited ?? []).map(Number))
-  const ordered = [...evidence.filter((_, i) => cited.has(i + 1)), ...evidence.filter((_, i) => !cited.has(i + 1))]
+  const { sources, renumber } = orderSources(evidence, out.cited ?? [])
 
   const result: CheckResult = {
     verdict,
-    confidence: clamp(Math.round(Number(out.confidence) || 50), 0, 100),
-    headline: out.headline || labelFor(verdict),
-    summary: out.summary || '',
-    reasons: (out.reasons ?? []).slice(0, 4),
+    confidence: clamp(Math.round(Number(out.confidence ?? 50)) || 0, 0, 100),
+    headline: renumber(out.headline || labelFor(verdict)),
+    summary: renumber(out.summary || ''),
+    reasons: (out.reasons ?? []).slice(0, 4).map(renumber),
     claim,
-    sources: ordered.slice(0, 10),
+    sources,
     spread: spreadData,
     aiText: aiData,
     imageNotes,
@@ -307,6 +300,37 @@ export async function runCheck(input: CheckInput, emit: Emit): Promise<void> {
     ms: Date.now() - started,
   }
   emit({ type: 'result', result })
+}
+
+interface Judgement {
+  verdict: Verdict
+  confidence: number
+  headline: string
+  summary: string
+  reasons: string[]
+  cited: number[]
+}
+
+const NOTHING_FOUND: Judgement = {
+  verdict: 'unverified',
+  confidence: 0,
+  headline: 'We found no sources to check this against.',
+  summary: 'The web and X searches came back empty or did not respond, so there is nothing to judge this claim from. That does not make it true or false.',
+  reasons: ['No web page or post about this claim was found', 'Try again in a minute, or paste a more specific claim'],
+  cited: [],
+}
+
+/** Put the sources the verdict relied on first, and rewrite "[n]" citations to match the new order. */
+export function orderSources(evidence: Source[], cited: number[], max = 10) {
+  const relied = new Set(cited.map(Number))
+  const order = evidence.map((_, i) => i + 1)
+  const shown = [...order.filter((n) => relied.has(n)), ...order.filter((n) => !relied.has(n))].slice(0, max)
+  const renumber = (text: string) =>
+    text.replace(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g, (match, list: string) => {
+      const next = list.split(',').map((n) => shown.indexOf(Number(n)) + 1).filter(Boolean)
+      return next.length ? match.replace(/\[.*\]/, next.map((n) => `[${n}]`).join('')) : ''
+    })
+  return { sources: shown.map((n) => evidence[n - 1]), renumber }
 }
 
 function tweetSource(t: DesearchTweet): Source {

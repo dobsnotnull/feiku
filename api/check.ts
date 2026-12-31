@@ -3,6 +3,7 @@
 import type { CheckEvent, CheckInput } from '../shared/types.js'
 import { runCheck, validate } from '../server/pipeline.js'
 import { allow } from '../server/ratelimit.js'
+import { packResult } from '../server/share.js'
 
 export async function POST(request: Request): Promise<Response> {
   const ip = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'local'
@@ -20,17 +21,25 @@ export async function POST(request: Request): Promise<Response> {
   if (problem) return Response.json({ error: problem }, { status: 400 })
 
   const encoder = new TextEncoder()
+  let gone = false // the visitor cancelled or closed the page
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const emit = (e: CheckEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`))
+      const emit = (e: CheckEvent) => {
+        if (gone) return
+        const out = e.type === 'result' ? { ...e, result: { ...e.result, share: packResult(e.result) } } : e
+        controller.enqueue(encoder.encode(`${JSON.stringify(out)}\n`))
+      }
       try {
         await runCheck(input, emit)
       } catch (err) {
         console.error('check failed', err)
         emit({ type: 'error', message: err instanceof Error ? err.message.slice(0, 200) : 'The check failed.' })
       } finally {
-        controller.close()
+        if (!gone) controller.close()
       }
+    },
+    cancel() {
+      gone = true
     },
   })
 

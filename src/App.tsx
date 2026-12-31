@@ -5,6 +5,7 @@ import { SmoothScroll } from './components/smooth-scroll'
 import { Landing } from './pages/landing'
 
 const CheckPage = lazy(() => import('./pages/check'))
+const SharedPage = lazy(() => import('./pages/shared'))
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -41,6 +42,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/check" element={<CheckPage />} />
+          <Route path="/r/:token" element={<SharedPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

@@ -4,5 +4,12 @@
   "functions": {
     "api/*.ts": { "maxDuration": 90 }
   },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/r/:token",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*([Bb]ot|facebookexternalhit|Facebot|WhatsApp|Slack|Discord|LinkedIn|Pinterest|SkypeUriPreview|Iframely|Embed|embed).*" }],
+      "destination": "/api/share?t=:token&card=1"
+    },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }
